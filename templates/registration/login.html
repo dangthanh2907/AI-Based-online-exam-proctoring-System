@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block title %}Đăng nhập · ProctorAI{% endblock %}
+
+{% block content %}
+<div class="login">
+    <section>
+        <span>CDIO · ONLINE EXAM PROCTORING</span>
+        <h1>Thi trực tuyến<br><em>minh bạch hơn.</em></h1>
+        <p>Phát hiện AI, bằng chứng theo thời gian và đánh giá có giảng viên kiểm duyệt.</p>
+    </section>
+
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="brand">
+            <b>P</b>ProctorAI
+        </div>
+
+        <h2>Chào mừng trở lại</h2>
+
+        {% if form.errors %}
+            <div class="message error">
+                Thông tin đăng nhập chưa đúng.
+            </div>
+        {% endif %}
+
+        <label>Tên đăng nhập</label>
+        <input type="text" name="username" required autofocus>
+
+        <label>Mật khẩu</label>
+        <input type="password" name="password" required>
+
+        <button class="primary" type="submit">
+            Đăng nhập
+        </button>
+
+        <p>
+            Chưa có tài khoản?
+            <a href="{% url 'register' %}">Đăng ký sinh viên</a>
+        </p>
+
+        <aside>
+            <b>Tài khoản mẫu</b><br>
+            teacher / Teacher@123<br>
+            student / Student@123
+        </aside>
+    </form>
+</div>
+{% endblock %}
