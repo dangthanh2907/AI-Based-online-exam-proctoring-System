@@ -24,6 +24,8 @@ if _render_host:
     ALLOWED_HOSTS.append(_render_host); CSRF_TRUSTED_ORIGINS.append(f"https://{_render_host}")
 # Hugging Face Spaces đặt SPACE_HOST (vd. user-space.hf.space).
 # Railway đặt RAILWAY_PUBLIC_DOMAIN (vd. app.up.railway.app).
+if os.getenv("RAILWAY_ENVIRONMENT"):
+    ALLOWED_HOSTS.append("healthcheck.railway.app")  # Host mà health check của Railway gửi
 _railway_host=os.getenv("RAILWAY_PUBLIC_DOMAIN")
 if _railway_host:
     ALLOWED_HOSTS.append(_railway_host); CSRF_TRUSTED_ORIGINS.append(f"https://{_railway_host}")
