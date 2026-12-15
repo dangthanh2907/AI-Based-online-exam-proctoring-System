@@ -1,3 +1,10 @@
+---
+title: ProctorAI
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # PROCTORAI – BẢN HOÀN CHỈNH CUỐI
 
 Website Django cho đồ án CDIO “Phát hiện gian lận thi cử online”, tích hợp nguyên lý xử lý của mã AI gốc với luồng thi, bằng chứng và đánh giá của giảng viên.

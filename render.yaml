@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: proctorai
+    runtime: docker
+    region: singapore
+    # Torch + YOLO cần RAM: gói free/starter (512 MB) sẽ bị tắt vì thiếu bộ nhớ.
+    plan: standard
+    healthCheckPath: /healthz
+    disk:
+      name: proctorai-data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_DATA_DIR
+        value: /data
+      - key: PROCTORING_AI_ENABLED
+        value: "1"
+      - key: GUNICORN_THREADS
+        value: "8"

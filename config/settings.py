@@ -18,6 +18,18 @@ if not SECRET_KEY:
     else:raise ImproperlyConfigured("Thiếu biến môi trường DJANGO_SECRET_KEY.")
 ALLOWED_HOSTS=env_list("DJANGO_ALLOWED_HOSTS","127.0.0.1,localhost")
 CSRF_TRUSTED_ORIGINS=env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
+# Render tự cấp tên miền *.onrender.com qua biến này.
+_render_host=os.getenv("RENDER_EXTERNAL_HOSTNAME")
+if _render_host:
+    ALLOWED_HOSTS.append(_render_host); CSRF_TRUSTED_ORIGINS.append(f"https://{_render_host}")
+# Hugging Face Spaces đặt SPACE_HOST (vd. user-space.hf.space).
+# Railway đặt RAILWAY_PUBLIC_DOMAIN (vd. app.up.railway.app).
+_railway_host=os.getenv("RAILWAY_PUBLIC_DOMAIN")
+if _railway_host:
+    ALLOWED_HOSTS.append(_railway_host); CSRF_TRUSTED_ORIGINS.append(f"https://{_railway_host}")
+_space_host=os.getenv("SPACE_HOST")
+if _space_host:
+    ALLOWED_HOSTS.append(_space_host); CSRF_TRUSTED_ORIGINS.append(f"https://{_space_host}")
 
 INSTALLED_APPS=["django.contrib.admin","django.contrib.auth","django.contrib.contenttypes","django.contrib.sessions","django.contrib.messages","django.contrib.staticfiles","core"]
 MIDDLEWARE=["django.middleware.security.SecurityMiddleware","whitenoise.middleware.WhiteNoiseMiddleware","django.contrib.sessions.middleware.SessionMiddleware","django.middleware.common.CommonMiddleware","django.middleware.csrf.CsrfViewMiddleware","django.contrib.auth.middleware.AuthenticationMiddleware","django.contrib.messages.middleware.MessageMiddleware","django.middleware.clickjacking.XFrameOptionsMiddleware"]
