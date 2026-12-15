@@ -1,6 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+set DJANGO_DEBUG=1
 if not exist ".venv\Scripts\python.exe" (
   echo [LOI] Chua co moi truong .venv. Hay chay setup_windows.bat truoc.
   pause

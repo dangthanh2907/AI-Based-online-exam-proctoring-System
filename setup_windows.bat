@@ -1,6 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+set DJANGO_DEBUG=1
 echo === PROCTORAI SETUP WINDOWS ===
 py -3.11 --version >nul 2>&1
 if errorlevel 1 (

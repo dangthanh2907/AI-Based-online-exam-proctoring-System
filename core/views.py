@@ -1,17 +1,33 @@
 import json
+import mimetypes
 from io import BytesIO
+from pathlib import Path
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse,HttpResponse,HttpResponseForbidden
+from django.core.exceptions import SuspiciousFileOperation
+from django.db import IntegrityError,transaction
+from django.http import FileResponse,Http404,JsonResponse,HttpResponse,HttpResponseForbidden
 from django.shortcuts import get_object_or_404,redirect,render
 from django.utils import timezone
+from django.utils._os import safe_join
 from django.views.decorators.http import require_POST
 from .forms import StudentRegistrationForm
 from .models import *
 from .services import decode_image,record_event,submit_attempt
 
+
+def _json_body(request):
+    try:
+        data=json.loads(request.body or "{}")
+    except (ValueError,UnicodeDecodeError):return None
+    return data if isinstance(data,dict) else None
+
+def _number(value,default=0.0,low=0.0,high=1e6):
+    try:number=float(value)
+    except (TypeError,ValueError):return default
+    return default if number!=number else max(low,min(high,number))
 
 def register(request):
     if request.user.is_authenticated:return redirect("dashboard")
@@ -52,7 +68,12 @@ def start_exam(request,pk):
     if running:return redirect("take_exam",pk=running.id)
     count=Attempt.objects.filter(exam=exam,student=request.user).count()
     if not exam.is_open or count>=exam.max_attempts:messages.error(request,"Không thể bắt đầu lượt thi.");return redirect("exam_detail",pk=pk)
-    attempt=Attempt.objects.create(exam=exam,student=request.user,number=count+1,max_score=exam.max_score);ProctorSession.objects.create(attempt=attempt);ProctorRule.objects.get_or_create(exam=exam);return redirect("take_exam",pk=attempt.id)
+    try:
+        with transaction.atomic():attempt=Attempt.objects.create(exam=exam,student=request.user,number=count+1,max_score=exam.max_score);ProctorSession.objects.create(attempt=attempt);ProctorRule.objects.get_or_create(exam=exam)
+    except IntegrityError:
+        running=Attempt.objects.filter(exam=exam,student=request.user,status="IN_PROGRESS").first()
+        return redirect("take_exam",pk=running.id) if running else redirect("exam_detail",pk=pk)
+    return redirect("take_exam",pk=attempt.id)
 
 
 def _student_attempt(request,pk):return get_object_or_404(Attempt.objects.select_related("exam"),pk=pk,student=request.user)
@@ -95,15 +116,19 @@ def result(request,pk):
 @login_required
 @require_POST
 def ingest_frame(request,pk):
-    session=get_object_or_404(ProctorSession.objects.select_related("attempt__exam"),attempt_id=pk,attempt__student=request.user);p=json.loads(request.body or "{}");blob=decode_image(p.get("image"))
+    session=get_object_or_404(ProctorSession.objects.select_related("attempt__exam"),attempt_id=pk,attempt__student=request.user)
+    if session.attempt.status!="IN_PROGRESS":return JsonResponse({"ok":False,"expired":True},status=409)
+    p=_json_body(request)
+    if p is None:return JsonResponse({"ok":False},status=400)
+    blob=decode_image(p.get("image"));audio=_number(p.get("audio"),0,0,1)
     if not blob:return JsonResponse({"ok":False},status=400)
     session.frames+=1;out={"available":False,"events":[],"face":False}
     if settings.AI_ENABLED:
         from .ai_adapter import analyze
-        out=analyze(session.id,blob,p.get("audio",0))
+        out=analyze(session.id,blob,audio)
     if out.get("face"):session.face_frames+=1
     for event in out.get("events",[]):record_event(session,event["kind"],event["description"],event.get("confidence",.8),image=p.get("image"),raw=event.get("raw"))
-    if not out.get("available") and float(p.get("audio",0))>.18:record_event(session,"NOISE","Mức âm thanh vượt ngưỡng",.7,image=p.get("image"),source="BROWSER_AUDIO")
+    if not out.get("available") and audio>.18:record_event(session,"NOISE","Mức âm thanh vượt ngưỡng",.7,image=p.get("image"),source="BROWSER_AUDIO")
     session.recalc().save()
     return JsonResponse({"ok":True,"ai":out.get("available"),"ai_error":out.get("error"),"score":session.ai_score,"events":[event.get("kind") for event in out.get("events",[])],"detections":out.get("detections",[]),"fps":out.get("fps")})
 
@@ -111,11 +136,15 @@ def ingest_frame(request,pk):
 @login_required
 @require_POST
 def browser_event(request,pk):
-    session=get_object_or_404(ProctorSession,attempt_id=pk,attempt__student=request.user);p=json.loads(request.body or "{}");kind=p.get("type");allowed={"TAB_HIDDEN","FULLSCREEN_EXIT","CAMERA_OFF","NETWORK_LOST","COPY_PASTE"}
+    session=get_object_or_404(ProctorSession.objects.select_related("attempt__exam"),attempt_id=pk,attempt__student=request.user)
+    if session.attempt.status!="IN_PROGRESS":return JsonResponse({"ok":False,"expired":True},status=409)
+    p=_json_body(request)
+    if p is None:return JsonResponse({"ok":False},status=400)
+    kind=p.get("type");allowed={"TAB_HIDDEN","FULLSCREEN_EXIT","CAMERA_OFF","NETWORK_LOST","COPY_PASTE"}
     if kind not in allowed:return JsonResponse({"ok":False},status=400)
     if kind=="CAMERA_OFF":session.camera_interruptions+=1
     if kind=="NETWORK_LOST":session.network_interruptions+=1
-    event=record_event(session,kind,confidence=1,duration=p.get("duration",0),image=p.get("image"),source="BROWSER",raw=p);session.save();return JsonResponse({"ok":True,"event":event.id})
+    event=record_event(session,kind,confidence=1,duration=_number(p.get("duration"),0,0,3600),image=p.get("image"),source="BROWSER",raw={"type":kind});session.save();return JsonResponse({"ok":True,"event":event.id})
 
 
 def _teacher_attempt(request,pk):
@@ -181,3 +210,14 @@ def export_xlsx(request,pk):
     sheet.append(["BÁO CÁO GIÁM SÁT"]);sheet.append(["Thí sinh",attempt.student.get_full_name() or attempt.student.username]);sheet.append(["Kỳ thi",attempt.exam.title]);sheet.append(["Điểm bài thi",f"{attempt.score}/{attempt.max_score}"]);sheet.append(["Điểm AI",session.ai_score]);sheet.append(["Điểm xác nhận",session.reviewed_score]);sheet.append([]);sheet.append(["Thời gian","Loại","Thời lượng","Tin cậy","Điểm","Đánh giá","Ghi chú"])
     for event in session.events.order_by("started_at"):sheet.append([event.started_at.strftime("%d/%m/%Y %H:%M:%S"),event.display_name,event.duration,event.confidence,event.risk_points,event.get_review_status_display(),event.teacher_note])
     output=BytesIO();workbook.save(output);response=HttpResponse(output.getvalue(),content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");response["Content-Disposition"]=f'attachment; filename="report-{attempt.id}.xlsx"';return response
+
+@login_required
+def protected_media(request,path):
+    if not request.user.is_teacher:return HttpResponseForbidden()
+    try:full=Path(safe_join(settings.MEDIA_ROOT,path))
+    except SuspiciousFileOperation:raise Http404
+    if not full.is_file():raise Http404
+    if not request.user.is_superuser:
+        owned=path.startswith("evidence/") and Evidence.objects.filter(file=path,event__session__attempt__exam__teacher=request.user).exists()
+        if not owned:return HttpResponseForbidden()
+    return FileResponse(open(full,"rb"),content_type=mimetypes.guess_type(full.name)[0] or "application/octet-stream")

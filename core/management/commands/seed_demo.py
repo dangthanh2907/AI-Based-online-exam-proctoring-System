@@ -1,10 +1,13 @@
 from datetime import timedelta
 from decimal import Decimal
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand,CommandError
 from django.utils import timezone
 from core.models import *
 class Command(BaseCommand):
+    def add_arguments(self,parser):parser.add_argument("--force",action="store_true",help="Cho phép tạo tài khoản mẫu khi DEBUG tắt (không dùng trên production).")
     def handle(self,*args,**kwargs):
+        if not settings.DEBUG and not kwargs["force"]:raise CommandError("seed_demo tạo tài khoản mẫu với mật khẩu công khai; chỉ chạy khi DJANGO_DEBUG=1 hoặc dùng --force.")
         admin,_=User.objects.get_or_create(username="admin",defaults={"first_name":"Quản trị","role":"ADMIN","is_staff":True,"is_superuser":True});admin.set_password("Admin@123");admin.is_staff=admin.is_superuser=True;admin.save()
         teacher,_=User.objects.get_or_create(username="teacher",defaults={"first_name":"Nguyễn","last_name":"Minh Anh","role":"TEACHER"});teacher.set_password("Teacher@123");teacher.save()
         student,_=User.objects.get_or_create(username="student",defaults={"first_name":"Trần","last_name":"Khánh Linh","role":"STUDENT","student_code":"SV001"});student.set_password("Student@123");student.save()

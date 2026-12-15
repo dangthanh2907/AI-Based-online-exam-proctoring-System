@@ -1,11 +1,12 @@
 import time
 import queue
 import sys
-import pyaudio
 import numpy as np
 
 class AudioDetector:
     def __init__(self):
+        import pyaudio  # chỉ cần khi đọc micro cục bộ (main_webcam), không dùng trên server
+        self._pyaudio = pyaudio
         self.CHUNK = 2048
         self.FORMAT = pyaudio.paInt16
         self.CHANNELS = 1
@@ -32,7 +33,7 @@ class AudioDetector:
         except Exception:
             pass
 
-        return (None, pyaudio.paContinue)
+        return (None, self._pyaudio.paContinue)
 
     def detect(self):
         try:

@@ -1,3 +1,4 @@
+from ai_core.paths import load_yolo
 from ultralytics import YOLO
 import cv2
 from pathlib import Path
@@ -5,9 +6,9 @@ from pathlib import Path
 class DeviceDetector:
     def __init__(self):
         # Model calculator
-        self.calculator_model = YOLO("ai_core/weights/calculator_detector.onnx", task="detect")
+        self.calculator_model = load_yolo("calculator_detector.onnx")
         # Model COCO
-        self.general_model = YOLO("ai_core/weights/yolo11s.onnx", task="detect")
+        self.general_model = load_yolo("yolo11s.onnx")
 
         self.target_objects = [
             "cell phone", "book", "laptop", "keyboard", "mouse"

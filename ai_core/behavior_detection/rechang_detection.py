@@ -1,10 +1,11 @@
+from ai_core.paths import load_yolo
 from ultralytics import YOLO
 from pathlib import Path
 import cv2
 
 class RechangDetector:
     def __init__(self):
-        self.model = YOLO("ai_core/weights/behavior_detector.onnx", task="detect")
+        self.model = load_yolo("behavior_detector.onnx")
 
     def detect(self, frame):
         detections = []

@@ -1,3 +1,4 @@
+from ai_core.paths import load_shape_predictor
 from pathlib import Path
 from math import hypot
 import time
@@ -6,7 +7,7 @@ import dlib
 
 class BlinkDetector:
     def __init__(self):
-        self.shape_predictor = dlib.shape_predictor("ai_core/weights/shape_predictor_68_face_landmarks.dat")
+        self.shape_predictor = load_shape_predictor()
         self.EAR_THRESHOLD = 0.21
         self.CONSEC_FRAMES = 3
         self.DROWSY_FRAMES = 75 #~2s

@@ -1,3 +1,4 @@
+from ai_core.paths import load_shape_predictor
 from pathlib import Path
 from collections import deque
 import cv2
@@ -6,7 +7,7 @@ import numpy as np
 
 class EyeTracker:
     def __init__(self):
-        self.predictor = dlib.shape_predictor("ai_core/weights/shape_predictor_68_face_landmarks.dat")
+        self.predictor = load_shape_predictor()
         self.calibrated_left_ratio = 0.5
         self.calibrated_right_ratio = 0.5
         self.is_calibrated = False

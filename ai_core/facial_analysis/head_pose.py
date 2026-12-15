@@ -1,3 +1,4 @@
+from ai_core.paths import load_shape_predictor
 from pathlib import Path
 import cv2
 import dlib
@@ -5,7 +6,7 @@ import numpy as np
 
 class HeadPoseEstimator:
     def __init__(self):
-        self.shape_predictor = dlib.shape_predictor("ai_core/weights/shape_predictor_68_face_landmarks.dat")
+        self.shape_predictor = load_shape_predictor()
         self.model_points = np.array([
             (0.0, 0.0, 0.0),
             (0.0, -330.0, -65.0),

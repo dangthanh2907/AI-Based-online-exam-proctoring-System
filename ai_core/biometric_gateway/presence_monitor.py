@@ -1,3 +1,4 @@
+from ai_core.paths import load_yolo
 from ultralytics import YOLO
 import dlib
 import cv2
@@ -5,7 +6,7 @@ from pathlib import Path
 
 class PresenceMonitor:
     def __init__(self):
-        self.person_model = YOLO("ai_core/weights/yolo11s.onnx", task="detect")
+        self.person_model = load_yolo("yolo11s.onnx")
         self.face_detector = dlib.get_frontal_face_detector()
 
     def detect(self, frame):

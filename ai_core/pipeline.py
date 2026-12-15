@@ -13,7 +13,11 @@ from .temporal.temporal_filter import TemporalFilter
 from .risk.risk_engine import RiskEngine
 
 class ProctoringPipeline:
-    def __init__(self):
+    WEB_AUDIO_THRESHOLD = 0.18
+
+    def __init__(self, enable_server_audio=True, web_mode=False):
+        # web_mode: ảnh/âm lượng đến từ trình duyệt, mỗi request được quét đầy đủ.
+        self.web_mode = web_mode
         self.face_detector = dlib.get_frontal_face_detector()
         self.presence_monitor = PresenceMonitor()
         self.device_detector = DeviceDetector()
@@ -22,15 +26,17 @@ class ProctoringPipeline:
         self.blink_detector = BlinkDetector()
         self.mouth_tracker = MouthTracker()
         self.eye_tracker = EyeTracker()
-        self.audio_detector = AudioDetector()
+        self.audio_detector = AudioDetector() if enable_server_audio else None
         self.temporal_filter = TemporalFilter()
         self.risk_engine = RiskEngine()
         self.frame_count = 0
+        self.presence_interval = 1 if web_mode else 5
+        self.behavior_interval = 1 if web_mode else 10
         self.cached_presence = {"status": "normal", "person_count": 1, "face_count": 1}
         self.cached_devices = []
         self.cached_behaviors = []
 
-    def process_frame(self, frame):
+    def process_frame(self, frame, external_audio_level=None):
         start_time = time.time()
         self.frame_count += 1
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -49,16 +55,23 @@ class ProctoringPipeline:
         blink_res = self.blink_detector.detect(faces, gray)
         mouth_res = self.mouth_tracker.detect(faces, gray)
         eye_res = self.eye_tracker.track(faces, frame)
-        try:
-            audio_res = self.audio_detector.detect()
-        except Exception:
+        if self.audio_detector is not None:
+            try:
+                audio_res = self.audio_detector.detect()
+            except Exception:
+                audio_res = {
+                    "sound_detected": False,
+                    "volume": 0
+                }
+        else:
+            level = float(external_audio_level or 0)
             audio_res = {
-                "sound_detected": False,
-                "volume": 0
+                "sound_detected": level > self.WEB_AUDIO_THRESHOLD,
+                "volume": round(level, 3)
             }
 
         #1/5
-        if self.frame_count % 5 == 0 or self.frame_count == 1:
+        if self.frame_count % self.presence_interval == 0 or self.frame_count == 1:
             self.cached_presence = self.presence_monitor.detect(frame)
             self.cached_presence["face_count"] = face_count
             person_count = self.cached_presence.get("person_count", 0)
@@ -73,7 +86,7 @@ class ProctoringPipeline:
             self.cached_devices = self.device_detector.detect(frame)
 
         #1/10
-        if self.frame_count % 10 == 0 or self.frame_count == 1:
+        if self.frame_count % self.behavior_interval == 0 or self.frame_count == 1:
             self.cached_behaviors = self.rechang_detector.detect(frame)
 
         #chuẩn hóa
@@ -110,7 +123,9 @@ class ProctoringPipeline:
                 "volume": audio_res.get("volume", 0)
             },
             "devices": [det["label"].lower() for det in self.cached_devices],
-            "behaviors": [det["label"].lower() for det in self.cached_behaviors if det["label"].lower() != "normal"]
+            "behaviors": [det["label"].lower() for det in self.cached_behaviors if det["label"].lower() != "normal"],
+            "device_details": self.cached_devices,
+            "behavior_details": [det for det in self.cached_behaviors if det["label"].lower() != "normal"]
         }
         #luồng logic
         active_alerts = self.temporal_filter.filter(normalized_data)
@@ -122,5 +137,5 @@ class ProctoringPipeline:
         return normalized_data, risk_report, fps
 
     def release_all(self): #hàm g/phóng pcứng
-        if hasattr(self.audio_detector, 'release'):
+        if self.audio_detector is not None and hasattr(self.audio_detector, 'release'):
             self.audio_detector.release()

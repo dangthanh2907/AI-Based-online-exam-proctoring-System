@@ -1,3 +1,4 @@
+from ai_core.paths import load_shape_predictor
 from math import hypot
 from collections import deque
 import cv2
@@ -5,7 +6,7 @@ import dlib
 
 class MouthTracker:
     def __init__(self):
-        self.shape_predictor = dlib.shape_predictor("ai_core/weights/shape_predictor_68_face_landmarks.dat")
+        self.shape_predictor = load_shape_predictor()
         self.MAR_THRESHOLD = 0.27         
         self.MAX_OPEN_FRAMES = 90      
         self.MAR_HISTORY_SIZE = 30

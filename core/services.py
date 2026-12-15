@@ -32,6 +32,10 @@ def record_event(session,kind,description=None,confidence=1,duration=0,image=Non
             last_error=exc;time.sleep(.12*(attempt_no+1))
     raise last_error
 
+def _release_ai(session_id):
+    from .ai_adapter import release
+    release(session_id)
+
 def submit_attempt(attempt,automatic=False):
     last_error=None
     for attempt_no in range(4):
@@ -44,7 +48,7 @@ def submit_attempt(attempt,automatic=False):
                     q=item.question; maximum+=q.points; a=attempt.answers.filter(question=q).select_related("selected_choice").first()
                     if a and q.question_type!="ESSAY": a.is_correct=bool(a.selected_choice and a.selected_choice.is_correct); a.points=q.points if a.is_correct else 0; total+=a.points; a.save()
                 attempt.score=total; attempt.max_score=maximum; attempt.status="AUTO" if automatic else "SUBMITTED"; attempt.submitted_at=timezone.now(); attempt.save()
-                if hasattr(attempt,"session"): attempt.session.status="COMPLETED"; attempt.session.ended_at=timezone.now(); attempt.session.recalc().save()
+                if hasattr(attempt,"session"): attempt.session.status="COMPLETED"; attempt.session.ended_at=timezone.now(); attempt.session.recalc().save(); transaction.on_commit(lambda sid=attempt.session.id:_release_ai(sid))
                 return attempt
         except OperationalError as exc:
             if "locked" not in str(exc).lower():raise

@@ -30,6 +30,15 @@ class Exam(models.Model):
     @property
     def is_open(self): return self.status==self.Status.PUBLISHED and self.opens_at<=timezone.now()<=self.closes_at
     @property
+    def closed_reason(self):
+        now=timezone.now()
+        if self.status==self.Status.DRAFT: return "Kỳ thi đang ở trạng thái bản nháp, giảng viên chưa công bố."
+        if self.status==self.Status.FINISHED: return "Kỳ thi đã kết thúc."
+        if now<self.opens_at: return "Kỳ thi chưa đến giờ mở."
+        if now>self.closes_at: return "Kỳ thi đã hết thời gian."
+        if not self.exam_questions.exists(): return "Kỳ thi chưa có câu hỏi."
+        return ""
+    @property
     def max_score(self): return sum(x.question.points for x in self.exam_questions.select_related("question"))
 
 class Question(models.Model):
